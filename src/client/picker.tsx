@@ -22,6 +22,7 @@
 // standard kit (sessionId / useInput / inputActions), and the renderer's
 // ctx.slots service into the program.
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { InputState } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -330,8 +331,8 @@ export function pickText(entry: GitHubEntry, repo: GitHubRepoRef, settings: GhPi
 /** The composer picker control: the icon button and its searchable popup. */
 export function GhPickerButton(props: PickerProps): React.ReactElement {
   const { useSettings, useInput, inputActions, search, t } = props
-  const settings = useSettings(snapshot => snapshot)
-  const input = useInput(snapshot => snapshot)
+  const settings = useSettings((snapshot: GhPickerSettings) => snapshot)
+  const input = useInput((snapshot: InputState) => snapshot)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [stateFilter, setStateFilter] = useState<StateFilter>(loadStoredStateFilter)

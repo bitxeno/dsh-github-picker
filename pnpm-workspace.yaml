@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - '@deepseek-ai/dsh-client-store@0.3.0-rc.1'

@@ -56,7 +56,7 @@ export function GhPickerSection(props: SettingsSectionProps): string | React.JSX
 function GhPickerPage({ useSettings, update, getGhAuthStatus, t }: SettingsSectionProps): React.JSX.Element {
   // The `hooks.settings` ObservableSnapshot arrives as the bound useSettings
   // selector hook (the slot system's reserved-hooks binding).
-  const settings = useSettings(snapshot => snapshot)
+  const settings = useSettings((snapshot: GhPickerSettings) => snapshot)
   const [auth, setAuth] = useState<AuthCardState>({ phase: 'loading' })
   const [saving, setSaving] = useState(false)
 
