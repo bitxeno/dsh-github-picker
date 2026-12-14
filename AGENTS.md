@@ -166,9 +166,13 @@ bump push (or `workflow_dispatch`): it creates and pushes the annotated tag
 `vX.Y.Z`, creates a GitHub Release (`--generate-notes`; `--prerelease` for
 prerelease versions), and runs `npm publish` (`--tag next` for prereleases).
 It is idempotent — an existing tag skips every step, so unrelated
-`package.json` touches do not re-release. It needs the `NPM_TOKEN` repo
-secret (npm automation token); without it the tag/release still succeed and
-only the npm step fails. CI does not run tests/build: `devDependencies` are
+`package.json` touches do not re-release. Publishing uses npm Trusted
+Publishing (GitHub OIDC): the job carries `id-token: write` and no
+`NPM_TOKEN` secret exists — the package's Trusted Publisher setting on
+npmjs.com must name `release.yml` in `bitxeno/dsh-github-picker`, and the
+workflow upgrades npm to the latest (>= 11.5.1) before publishing; if the
+trusted-publisher config is missing, the tag/release still succeed and only
+the npm step fails. CI does not run tests/build: `devDependencies` are
 machine-local `link:` entries and the published artifact is the committed
 `lib/`. Release locally (no automation) when offline or for practice: bump +
 commit, `git tag -a vX.Y.Z -m "Release vX.Y.Z"`, `git push origin main

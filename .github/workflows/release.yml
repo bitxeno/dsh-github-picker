@@ -17,6 +17,14 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # `id-token: write` lets npm exchange a short-lived GitHub OIDC token for
+    # a publish credential (npm Trusted Publishing) — no NPM_TOKEN secret,
+    # nothing to rotate. The package's Trusted Publisher on npmjs.com must
+    # name this workflow file (`release.yml`). Job-level permissions replace
+    # the top-level set, so `contents: write` is repeated here.
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,10 +94,17 @@ jobs:
             gh release create "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes
           fi
 
+      # Trusted publishing needs npm CLI >= 11.5.1 and Node >= 22.14.0;
+      # setup-node's bundled npm may lag, so upgrade it explicitly.
+      - name: Upgrade npm for trusted publishing
+        if: steps.tag.outputs.new == 'true'
+        run: npm install -g npm@latest
+
+      # No NODE_AUTH_TOKEN: with `id-token: write` the CLI exchanges the
+      # runner's OIDC identity for a short-lived publish token. Provenance
+      # attestations are generated automatically for trusted publishing.
       - name: Publish to npm
         if: steps.tag.outputs.new == 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           if [[ "$VERSION" == *-* ]]; then
