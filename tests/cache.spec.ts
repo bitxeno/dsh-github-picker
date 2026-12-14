@@ -61,6 +61,63 @@ describe('HashCache', () => {
     expect(cache.settled('s1', 'bug', 1)).toBeUndefined()
   })
 
+  it('retains the stale snapshot past the TTL for instant re-display', async () => {
+    const search = vi.fn(async () => result([1]))
+    let now = 1000
+    const cache = new HashCache(search, () => now)
+    const signal = new AbortController().signal
+    await cache.resolve('bug', 1, 's1', signal)
+    now += RESULT_TTL_MS * 10
+    // Past the TTL the entry is stale, but still readable until refreshed.
+    expect(cache.settled('s1', 'bug', 1)).toBeDefined()
+    expect(cache.settledAt('s1', 'bug', 1)).toBe(1000)
+    expect(cache.settledAt('s1', 'cold', 1)).toBeUndefined() // cold key: no timestamp
+  })
+
+  it('refresh forces a revalidation of a hot entry and notifies subscribers', async () => {
+    let version = 1
+    const search = vi.fn(async () => result([version++]))
+    const cache = new HashCache(search, () => 1000)
+    const signal = new AbortController().signal
+    const heard: string[] = []
+    const unsubscribe = cache.subscribe((_sessionId, key) => { heard.push(key) })
+    await cache.resolve('bug', 1, 's1', signal)
+    const fresh = await cache.refresh('bug', 1, 's1', signal)
+    expect(search).toHaveBeenCalledTimes(2)
+    expect(fresh.entries[0]?.number).toBe(2)
+    expect(heard).toHaveLength(2) // resolve + refresh settlements
+    unsubscribe()
+    await cache.refresh('bug', 1, 's1', signal)
+    expect(heard).toHaveLength(2) // unsubscribed: no more notifications
+  })
+
+  it('keeps the stale snapshot when a background refresh fails', async () => {
+    const search = vi.fn(async () => result([1]))
+    const cache = new HashCache(search, () => 1000)
+    const signal = new AbortController().signal
+    await cache.resolve('bug', 1, 's1', signal) // settle a snapshot first
+    search.mockRejectedValueOnce(new Error('down'))
+    await expect(cache.refresh('bug', 1, 's1', signal)).rejects.toThrow('down')
+    expect(cache.settled('s1', 'bug', 1)).toBeDefined() // snapshot survives
+  })
+
+  it('shares one in-flight fetch between concurrent refreshes', async () => {
+    let resolveSearch: ((value: GitHubSearchResult) => void) | undefined
+    const search = vi.fn(async () => new Promise<GitHubSearchResult>(resolve => { resolveSearch = resolve }))
+    const cache = new HashCache(search)
+    const signal = new AbortController().signal
+    const late = new AbortController()
+    const first = cache.refresh('bug', 1, 's1', signal)
+    const second = cache.refresh('bug', 1, 's1', signal) // joins the shared fetch
+    const superseded = cache.refresh('bug', 1, 's1', late.signal)
+    late.abort()
+    resolveSearch?.(result([7]))
+    await expect(first).resolves.toBeDefined()
+    await expect(second).resolves.toBeDefined()
+    await expect(superseded).rejects.toBeDefined() // aborted caller yields early
+    expect(search).toHaveBeenCalledTimes(1)
+  })
+
   it('yields early for superseded signals without poisoning the cache', async () => {
     let resolveSearch: ((value: GitHubSearchResult) => void) | undefined
     const search = vi.fn(async () => new Promise<GitHubSearchResult>(resolve => { resolveSearch = resolve }))

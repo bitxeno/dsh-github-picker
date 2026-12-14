@@ -83,6 +83,17 @@ const storeStateFilter = (filter: StateFilter): void => {
  */
 const stateQuery = (filter: StateFilter): string => (filter === 'all' ? '' : `is:${filter}`)
 
+/**
+ * The cached snapshot the popup can show instantly on (re)open: the first
+ * page a previous open settled, however stale. Absent on the very first open.
+ */
+export interface PickerCachedPage {
+  readonly entries: readonly GitHubEntry[]
+  readonly repo: GitHubRepoRef
+  readonly truncated: boolean
+  readonly at: number
+}
+
 /** The injected business face (the reserved hooks compartment binds `useSettings`). */
 export interface PickerInjected {
   hooks: {
@@ -90,16 +101,32 @@ export interface PickerInjected {
   }
   /** The Remote-backed search seam (per-session, per-page cache, host-owned data). */
   search(query: string, page: number, sessionId: SessionId, signal: AbortSignal): Promise<GitHubSearchResult>
+  /**
+   * The settled first page for one state filter, hot or stale — instant
+   * re-display on reopen while a background refresh runs. Undefined when
+   * nothing has settled yet for that filter (the cold loading path).
+   */
+  cached(query: string, sessionId: SessionId): PickerCachedPage | undefined
+  /**
+   * Force a revalidation of one query page (background refresh behind the
+   * cached list). Resolves with the fresh page; rejects on failure, in
+   * which case the cached snapshot stays on screen.
+   */
+  refresh(query: string, page: number, sessionId: SessionId, signal: AbortSignal): Promise<GitHubSearchResult>
 }
 
 /** Full component props: owner InputZone + session kit + injected face + locale seat. */
 export type PickerProps = PropsRuntime<'conversation.input.right'> & InjectFace<PickerInjected> & PropsLocale<typeof NS>
 
-/** The popup's load lifecycle (entries accumulate across pages). */
+/**
+ * The popup's load lifecycle (entries accumulate across pages). `refreshing`
+ * marks a background revalidation running behind a ready (cached) list — the
+ * popup shows the thin top loading bar while it lasts.
+ */
 type LoadState =
   | { readonly phase: 'idle' }
   | { readonly phase: 'loading' }
-  | { readonly phase: 'ready'; readonly entries: readonly GitHubEntry[]; readonly repo: GitHubRepoRef; readonly page: number; readonly truncated: boolean; readonly at: number }
+  | { readonly phase: 'ready'; readonly entries: readonly GitHubEntry[]; readonly repo: GitHubRepoRef; readonly page: number; readonly truncated: boolean; readonly at: number; readonly refreshing?: boolean }
   | { readonly phase: 'error'; readonly kind: SearchErrorKind }
 
 /** Row height matches the resident chrome (access mode, plan, attach, model). */
@@ -306,6 +333,27 @@ const statusStyle = {
   fontSize: '13px',
 } as const
 
+/**
+ * The background-refresh bar: a 2px indeterminate strip pinned to the
+ * popup's top edge. It rides the injected `styles.ts` keyframes
+ * (`dsh_atGh_refreshBar`) so one sheet owns all picker motion.
+ */
+export const refreshBarStyle = {
+  position: 'relative',
+  flex: 'none',
+  height: '2px',
+  overflow: 'hidden',
+} as const
+
+export const refreshBarFillStyle = {
+  position: 'absolute',
+  inset: '0 auto 0 0',
+  width: '40%',
+  borderRadius: '9999px',
+  background: 'var(--dsw-alias-label-primary, #e6ebf2)',
+  animation: 'dsh_atGh_refreshBar 1.1s ease-in-out infinite',
+} as const
+
 /** Row geometry for touch: taller rows and a 16px field (no iOS focus zoom). */
 const touchScale = {
   searchFontSize: '16px',
@@ -330,7 +378,7 @@ export function pickText(entry: GitHubEntry, repo: GitHubRepoRef, settings: GhPi
 
 /** The composer picker control: the icon button and its searchable popup. */
 export function GhPickerButton(props: PickerProps): React.ReactElement {
-  const { useSettings, useInput, inputActions, search, t } = props
+  const { useSettings, useInput, inputActions, search, cached, refresh, t } = props
   const settings = useSettings((snapshot: GhPickerSettings) => snapshot)
   const input = useInput((snapshot: InputState) => snapshot)
   const [open, setOpen] = useState(false)
@@ -385,21 +433,41 @@ export function GhPickerButton(props: PickerProps): React.ReactElement {
     }
   }, [open])
 
+  /**
+   * Open (or filter-change) load for page 1: show the settled snapshot
+   * instantly when one exists, then revalidate in the background behind the
+   * top loading bar. A cold open (no snapshot) shows the loading copy while
+   * the first fetch settles; a failed revalidation keeps the snapshot.
+   * @param filter - the state filter being loaded.
+   */
   const load = useCallback(async (filter: StateFilter) => {
     const sessionId = props.sessionId
     if (sessionId === undefined) return
     loadController.current?.abort()
     const controller = new AbortController()
     loadController.current = controller
-    setLoadState({ phase: 'loading' })
+    const query = stateQuery(filter)
+    const snapshot = cached(query, sessionId)
+    if (snapshot === undefined) {
+      setLoadState({ phase: 'loading' })
+    } else {
+      setLoadState({ phase: 'ready', entries: snapshot.entries, repo: snapshot.repo, page: 1, truncated: snapshot.truncated, at: snapshot.at, refreshing: true })
+    }
     try {
-      const result = await search(stateQuery(filter), 1, sessionId, controller.signal)
+      const result = await refresh(query, 1, sessionId, controller.signal)
+      if (controller.signal.aborted) return
       setLoadState({ phase: 'ready', entries: result.entries, repo: result.repo, page: 1, truncated: result.truncated, at: Date.now() })
     } catch (error) {
       if (controller.signal.aborted) return
-      setLoadState({ phase: 'error', kind: (error as { kind?: SearchErrorKind }).kind ?? 'unknown' })
+      // A failed background refresh leaves the cached snapshot on screen;
+      // only a cold open surfaces the error hint.
+      if (snapshot === undefined) {
+        setLoadState({ phase: 'error', kind: (error as { kind?: SearchErrorKind }).kind ?? 'unknown' })
+      } else {
+        setLoadState({ phase: 'ready', entries: snapshot.entries, repo: snapshot.repo, page: 1, truncated: snapshot.truncated, at: snapshot.at })
+      }
     }
-  }, [search, props.sessionId])
+  }, [refresh, cached, props.sessionId])
 
   const loadMore = useCallback(async () => {
     const sessionId = props.sessionId
@@ -438,12 +506,10 @@ export function GhPickerButton(props: PickerProps): React.ReactElement {
 
   const toggle = () => {
     if (!open) {
-      // Idle, an aborted/hung load, a failure, or a stale list all reload;
-      // a fresh list is served from the loaded state (and the cache TTL).
-      const stale = loadState.phase === 'ready' && Date.now() - loadState.at >= RESULT_TTL_MS
-      if (loadState.phase !== 'ready' || stale) {
-        void load(stateFilter)
-      }
+      // Every open revalidates in the background: a settled snapshot (hot or
+      // stale) renders instantly and the top bar covers the refresh; a cold
+      // open (idle, failed, or aborted) takes the loading path inside load.
+      void load(stateFilter)
       setOpen(true)
     } else {
       close()
@@ -517,6 +583,13 @@ export function GhPickerButton(props: PickerProps): React.ReactElement {
           data-side={placement?.side ?? 'above'}
           style={placement === null ? popoverStyle : { ...popoverStyle, ...placementStyle(placement) }}
         >
+          {/* Background-refresh bar: pinned to the popup's top edge while a
+              revalidation runs behind the cached list. */}
+          {loadState.phase === 'ready' && loadState.refreshing === true && (
+            <div data-gh-picker-refreshing style={refreshBarStyle}>
+              <div style={refreshBarFillStyle} />
+            </div>
+          )}
           <div style={searchRowStyle}>
             <div style={{ ...searchGroupStyle, ...(coarse ? { height: touchScale.searchHeight } : {}) }}>
             <div style={{ position: 'relative', flex: '1 1 auto', minWidth: '0', display: 'flex' }}>

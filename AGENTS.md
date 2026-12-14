@@ -63,7 +63,9 @@ src/client/         browser half, served as the single file /plugins/dsh-github-
   remote.ts         the shared-descriptors client contribution for ctx.remote.$mount
   search.ts         pure ranking (number exact/prefix > title contains/prefix) +
                     classifySearchError (wire failure → hint kind, message-based)
-  cache.ts          per-session result cache (TTL, shared in-flight, superseded-signal yield)
+  cache.ts          per-session result cache: 30s hot TTL, stale snapshots retained for
+                    instant re-display, forced `refresh` revalidation (shared in-flight,
+                    subscriber notification on settle)
   icons.tsx         GitHub octicon set: issue open/closed, PR open/draft/closed/merged,
                     alert (hint row), the GitHub mark (connection card + the composer
                     button + the settings sidebar), and the external-link glyph (row
@@ -134,16 +136,21 @@ tests/              node-env specs (13 files); jsdom pragma where a browser API 
   custom `#` trigger and the standard `@` source; those files (trigger/
   keyboard/menu-state/menu/dock/position/source.ts) were deleted in the
   composer-slot refactor.
-- The popup loads the first result page once per open (query `''`, cached per
-  session AND page with a 30s TTL) and fetches the next `PICKER_PAGE_SIZE`
-  page as the list scrolls toward the bottom, until the end of the result
-  set (no cap — endless scroll). The lifecycle state filter is applied by the
-  Host search query (`is:open` / `is:closed`), so every fetched page contains
-  only matching entries and switching the filter refetches page 1 under that
-  query (the cache is query-keyed); the text query is filtered locally via
-  `rankEntries`, so typing never refetches page 1. A search
-  failure is classified by `classifySearchError` and rendered as one
-  localized, unpickable hint row.
+- The popup loads the first result page on every open with stale-while-
+  revalidate (query `''`, cached per session AND page): a settled snapshot —
+  hot or stale — renders instantly and the popup then revalidates in the
+  background behind a 2px indeterminate bar pinned to its top edge (the
+  `dsh_atGh_refreshBar` keyframes in `styles.ts`); the fresh page swaps in
+  when it settles, and a failed revalidation keeps the snapshot on screen.
+  A cold open (nothing settled yet) shows the loading copy instead. The
+  popup fetches the next `PICKER_PAGE_SIZE` page as the list scrolls toward
+  the bottom, until the end of the result set (no cap — endless scroll).
+  The lifecycle state filter is applied by the Host search query
+  (`is:open` / `is:closed`), so every fetched page contains only matching
+  entries and switching the filter loads page 1 under that query (the cache
+  is query-keyed); the text query is filtered locally via `rankEntries`, so
+  typing never refetches page 1. A cold-open search failure is classified by
+  `classifySearchError` and rendered as one localized, unpickable hint row.
 - The mention grammar (bare `#number`, `@owner/repo#number`, and issue/PR
   URLs) is scanned by the host's `scanMentions`; the picker's inserted text
   must stay within those three forms so the pre-step always marks picks.

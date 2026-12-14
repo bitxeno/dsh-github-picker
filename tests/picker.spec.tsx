@@ -46,6 +46,11 @@ function harness(over: Partial<Record<string, unknown>> = {}) {
   const settings: GhPickerSettings = { insertFormat: 'ref' }
   const search = vi.fn()
   const setDraft = vi.fn()
+  // The stale-while-revalidate seam: tests drive `refresh` separately from
+  // `search` (scroll paging). By default refresh mirrors search and there is
+  // no cached snapshot (cold open), matching the pre-SWR component tests.
+  const refresh = vi.fn((...args: Parameters<typeof search>) => search(...args))
+  const cached = vi.fn(() => undefined)
   const props = {
     sessionId: 's1' as never,
     useSession: () => ({ sessionId: 's1' }),
@@ -56,10 +61,12 @@ function harness(over: Partial<Record<string, unknown>> = {}) {
     inputActions: { setDraft },
     useSettings: (selector: (snapshot: GhPickerSettings) => unknown) => selector(settings),
     search,
+    refresh,
+    cached,
     t,
     ...over,
   } as unknown as PickerProps
-  return { settings, search, setDraft, props }
+  return { settings, search, setDraft, refresh, cached, props }
 }
 
 let container: HTMLDivElement
@@ -186,27 +193,61 @@ describe('opening the popup', () => {
     expect(rowButtons().length).toBe(1) // one row
   })
 
-  it('reopens from the hot cache without refetching', async () => {
-    const { props, search } = harness()
-    search.mockResolvedValue(result())
+  it('shows the cached snapshot instantly on reopen, then swaps in the refreshed list', async () => {
+    const { props, refresh, cached } = harness()
+    const staleRows = [entry(1, { title: 'cached one' })]
+    const freshRows = [entry(2, { title: 'fresh two' })]
+    cached.mockReturnValue({ entries: staleRows, repo, truncated: false, at: Date.now() - RESULT_TTL_MS - 1000 })
+    let resolveRefresh!: (value: GitHubSearchResult) => void
+    refresh.mockImplementation(() => new Promise<GitHubSearchResult>((resolve) => { resolveRefresh = resolve }))
     await render(props)
-    await act(async () => { openButton().click() }) // open + load
-    await act(async () => { openButton().click() }) // close
-    await act(async () => { openButton().click() }) // reopen: fresh list, no refetch
-    expect(search).toHaveBeenCalledTimes(1)
+    await act(async () => { openButton().click() })
+    // The snapshot renders immediately, behind the top refresh bar (no
+    // full-popup loading copy while it revalidates).
+    expect(container.querySelector('[data-gh-picker-refreshing]')).not.toBeNull()
+    expect(container.textContent).not.toContain('picker.loading')
+    expect(container.textContent).toContain('cached one')
+    await act(async () => { resolveRefresh(result(freshRows)) })
+    expect(container.querySelector('[data-gh-picker-refreshing]')).toBeNull() // bar gone
+    expect(container.textContent).toContain('fresh two')
+    expect(container.textContent).not.toContain('cached one')
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 
-  it('refetches on reopen after the cache TTL', async () => {
-    vi.useFakeTimers()
-    const { props, search } = harness()
-    search.mockResolvedValue(result())
+  it('drops a refresh that resolves after the popup closed', async () => {
+    const { props, refresh, cached } = harness()
+    cached.mockReturnValue({ entries: [entry(1, { title: 'cached one' })], repo, truncated: false, at: Date.now() - RESULT_TTL_MS - 1000 })
+    let resolveRefresh!: (value: GitHubSearchResult) => void
+    refresh.mockImplementation(() => new Promise<GitHubSearchResult>((resolve) => { resolveRefresh = resolve }))
+    await render(props)
+    await act(async () => { openButton().click() }) // open: refresh starts
+    await act(async () => { openButton().click() }) // close: aborts the load
+    await act(async () => { resolveRefresh(result([entry(9, { title: 'late nine' })])) })
+    expect(container.querySelector('[data-gh-picker-refreshing]')).toBeNull() // popup closed
+    expect(container.textContent).not.toContain('late nine')
+  })
+
+  it('drops a superseded background refresh without touching the snapshot', async () => {
+    const { props, refresh, cached } = harness()
+    cached.mockReturnValue({ entries: [entry(1, { title: 'cached one' })], repo, truncated: false, at: Date.now() - RESULT_TTL_MS - 1000 })
+    refresh.mockRejectedValue(new Error('aborted'))
+    await render(props)
+    await act(async () => { openButton().click() }) // open: refresh starts
+    await act(async () => { openButton().click() }) // close: aborts the load
+    await act(async () => { await Promise.resolve() })
+    expect(container.querySelector('[data-gh-picker-refreshing]')).toBeNull() // popup closed
+  })
+
+  it('keeps the cached snapshot when the background refresh fails', async () => {
+    const { props, refresh, cached } = harness()
+    cached.mockReturnValue({ entries: [entry(1, { title: 'cached one' })], repo, truncated: false, at: Date.now() - RESULT_TTL_MS - 1000 })
+    refresh.mockRejectedValue(new Error('boom'))
     await render(props)
     await act(async () => { openButton().click() })
-    await act(async () => { openButton().click() })
-    vi.advanceTimersByTime(RESULT_TTL_MS)
-    await act(async () => { openButton().click() })
-    expect(search).toHaveBeenCalledTimes(2)
-    vi.useRealTimers()
+    await act(async () => { await Promise.resolve() })
+    expect(container.querySelector('[data-gh-picker-refreshing]')).toBeNull() // bar gone
+    expect(container.textContent).toContain('cached one') // snapshot stays
+    expect(container.textContent).not.toContain('picker.error.unknown') // no error hint
   })
 })
 

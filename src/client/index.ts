@@ -125,6 +125,14 @@ export function apply(ctx: Context): void {
       inject: (): PickerInjected => ({
         hooks: { settings: settingsSnapshot },
         search: (query, page, sessionId, signal) => cache.resolve(query, page, sessionId, signal),
+        // Instant re-display on reopen: the settled first page (hot or stale,
+        // the cache retains it past its TTL) plus a forced background
+        // revalidation behind the cached list (stale-while-revalidate).
+        cached: (query, sessionId) => {
+          const settled = cache.settled(sessionId, query, 1)
+          return settled === undefined ? undefined : { entries: settled.entries, repo: settled.repo, truncated: settled.truncated, at: cache.settledAt(sessionId, query, 1) ?? 0 }
+        },
+        refresh: (query, page, sessionId, signal) => cache.refresh(query, page, sessionId, signal),
       }),
     }, GhPickerButton))
     return dispose

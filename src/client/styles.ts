@@ -155,6 +155,17 @@ export const cssText = `
   line-height: 18px;
   margin-top: -4px;
 }
+/* The picker popup's background-refresh bar (inline styles in picker.tsx
+   reference this keyframes name): an indeterminate strip sliding along the
+   popup's top edge while the cached list revalidates. */
+@keyframes dsh_atGh_refreshBar {
+  0% {
+    left: -40%;
+  }
+  100% {
+    left: 100%;
+  }
+}
 `
 
 /**
