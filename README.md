@@ -56,7 +56,7 @@ The **gh CLI** only: it reuses the local `gh` login and calls `gh api search/iss
 
 ## Settings
 
-The plugin card — titled "GitHub 引用" (or "GitHub Picker" in English) — lives in the official configurable-plugins tab. It shows the gh connection status (which accounts `gh auth status` reports) and the **insert format** (`@owner/repo#number` or `GitHub URL`). That is the only setting: there is no enable switch — the picker is always on — and no result limit.
+The plugin page — titled "GitHub 引用" (or "GitHub Picker" in English), with the GitHub mark as its Settings-sidebar icon — is a section in the Settings sidebar; the Plugins page shows the same page on the plugin's bundle row. It shows the gh connection status (which accounts `gh auth status` reports) and the **insert format** (`@owner/repo#number` or `GitHub URL`). That is the only setting: there is no enable switch — the picker is always on — and no result limit.
 
 ## Configuration
 

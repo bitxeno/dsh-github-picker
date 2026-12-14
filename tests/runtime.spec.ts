@@ -107,7 +107,7 @@ describe('dsh-github-picker host composition', () => {
     await fiber.dispose()
   })
 
-  it('suppresses the auto-generated settings page (custom plugins.item card)', async () => {
+  it('suppresses the auto-generated settings page (custom settings.section page)', async () => {
     const presentations: unknown[] = []
     const captureConfigure = (presentation: unknown): (() => void) => {
       presentations.push(presentation)

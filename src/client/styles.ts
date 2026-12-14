@@ -13,81 +13,39 @@ export const STYLE_ID = 'dsh-github-picker-style'
 
 /** The injected stylesheet text. */
 export const cssText = `
-/* The plugin card, matching the official plugins.item card
-   (the Plugins page draws the title/crumb; the entry renders only its body):
-   a bordered card whose body is inset. */
-.dsh_atGh_card {
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-layer-3);
-  border-radius: 12px;
-  list-style: none;
-  transition: border-color 0.16s, background 0.16s;
-}
-.dsh_atGh_card:hover {
-  border-color: var(--dsw-alias-label-dimmed);
-}
-.dsh_atGh_cardOpen {
-  background: var(--dsw-alias-bg-layer-2);
-  border-color: var(--dsw-alias-label-dimmed);
-}
-.dsh_atGh_cardHeader {
-  appearance: none;
-  width: 100%;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  background: 0 0;
-  border: 0;
-  border-radius: 12px;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
+/* The settings page: heading, one-line intro, then the gh connection card and
+   the insert-format field laid directly on the page (no outer panel). */
+.dsh_atGh_page {
   display: flex;
-}
-.dsh_atGh_cardHeader:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary);
-  outline-offset: -2px;
-}
-.dsh_atGh_cardHeadText {
   flex-direction: column;
-  flex: 1;
-  gap: 4px;
   min-width: 0;
-  display: flex;
 }
-.dsh_atGh_cardName {
+.dsh_atGh_title {
   color: var(--dsw-alias-label-primary);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
 }
-.dsh_atGh_cardDescription {
+.dsh_atGh_description {
   color: var(--dsw-alias-label-tertiary);
+  margin: 0 0 14px;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 20px;
 }
-.dsh_atGh_cardChevron {
-  color: var(--dsw-alias-label-tertiary);
-  flex: none;
-  transition: transform 0.16s;
-}
-.dsh_atGh_cardChevronOpen {
-  transform: rotate(180deg);
-}
-.dsh_atGh_cardBody {
+/* The page body: the connection card and the field stacked with one gap. */
+.dsh_atGh_body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
-  margin: 0 16px;
-  padding: 12px 0 8px;
 }
 .dsh_atGh_field {
   display: flex;
   flex-direction: column;
   gap: 5px;
   min-width: 0;
+  /* One extra breath above the insert-format label, clear of the card. */
+  padding-top: 8px;
 }
 .dsh_atGh_field > span {
   color: var(--dsw-alias-label-tertiary);
@@ -200,10 +158,16 @@ export const cssText = `
 `
 
 /**
- * Inject the stylesheet once (stable id; HMR-safe).
+ * Inject the stylesheet, or refresh the existing element in place. A client
+ * HMR restart re-runs apply without unmounting the page, and the old <style>
+ * element survives it: overwriting its text keeps stylesheet edits live.
  */
 export function adoptStyles(): void {
-  if (document.getElementById(STYLE_ID) !== null) return
+  const existing = document.getElementById(STYLE_ID)
+  if (existing !== null) {
+    if (existing.textContent !== cssText) existing.textContent = cssText
+    return
+  }
   const style = document.createElement('style')
   style.id = STYLE_ID
   style.textContent = cssText

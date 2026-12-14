@@ -1,17 +1,17 @@
 /**
- * The plugin-configuration card for dsh-github-picker: the insert format and
- * the gh CLI account-connection status card. Registers into the Plugins page's
- * `plugins.item` slot while the Host serves this entry; reads and writes go
- * through the shared entry form (the volatile Config field — no custom wire
- * method). There is no enable switch and no result limit: the picker is
- * always on and the popup scrolls through every page the provider returns.
- * All dsh imports are type-only.
+ * The settings page for dsh-github-picker: the insert format and the gh CLI
+ * account-connection status card. Registered into the settings shell's
+ * `settings.section` slot while the Host serves this entry (the shell lists it
+ * in the settings sidebar and the Plugins page shows it on the plugin's bundle
+ * row); reads and writes go through the shared entry form (the volatile Config
+ * field — no custom wire method). There is no enable switch and no result
+ * limit: the picker is always on and the popup scrolls through every page the
+ * provider returns. All dsh imports are type-only.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-// Type-only: brings the `plugins.item` SlotMap declaration (the Plugins page
-// lists one official entry per registration).
-import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
+// Type-only: brings the `settings.section` SlotMap declaration.
+import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { GhAuthStatus, GhPickerSettings, GhPickerSettingsUpdate } from '../contract.ts'
 import { GitHubMarkIcon } from './icons.tsx'
@@ -31,8 +31,16 @@ export interface SettingsSectionInjected {
   getGhAuthStatus(): Promise<GhAuthStatus>
 }
 
-/** Full card props: runtime share (view) + injected face + locale seat. */
-export type SettingsSectionProps = PropsRuntime<'plugins.item'> & InjectFace<SettingsSectionInjected> & PropsLocale<typeof NS>
+/** Full page props: runtime share (id, close) + injected face + locale seat. */
+export type SettingsSectionProps = PropsRuntime<'settings.section'> & InjectFace<SettingsSectionInjected> & PropsLocale<typeof NS>
+
+/**
+ * The settings-sidebar glyph for this section: the GitHub mark at the size the
+ * shell asks for (the shell keeps its default glyph when none is registered).
+ */
+export function GhPickerNavIcon({ size }: { size: number }): ReactElement {
+  return <GitHubMarkIcon size={size} />
+}
 
 /** The gh account-connection card's live state. */
 type AuthCardState =
@@ -41,19 +49,10 @@ type AuthCardState =
   | { readonly phase: 'error'; readonly message: string }
 
 /**
- * The plugin-configuration card component.
- * `view: 'summary'` is the Plugins-list one-liner; `view: 'page'` is the
- * entry's own page (the shell draws the title/crumb, so the card renders only
- * its body).
+ * The settings page component: a page heading plus the gh connection card and
+ * the insert-format field, laid directly on the settings page (no outer panel).
  */
-export function GhPickerSection(props: SettingsSectionProps): string | React.JSX.Element {
-  const { view, t } = props as SettingsSectionProps & { view: 'summary' | 'page' }
-  if (view === 'summary') return t('settings.description')
-  return <GhPickerPage {...props} />
-}
-
-/** The entry page body (hooks live here so the summary path calls none). */
-function GhPickerPage({ useSettings, update, getGhAuthStatus, t }: SettingsSectionProps): React.JSX.Element {
+export function GhPickerSection({ useSettings, update, getGhAuthStatus, t }: SettingsSectionProps): React.JSX.Element {
   // The `hooks.settings` ObservableSnapshot arrives as the bound useSettings
   // selector hook (the slot system's reserved-hooks binding).
   const settings = useSettings((snapshot: GhPickerSettings) => snapshot)
@@ -86,41 +85,43 @@ function GhPickerPage({ useSettings, update, getGhAuthStatus, t }: SettingsSecti
     : 'dsh_atGh_statusPill dsh_atGh_statusPill_on'
 
   return (
-    <section className="dsh_atGh_card dsh_atGh_cardOpen">
-      <div className="dsh_atGh_cardBody">
-          {/* The GitHub-branded connection card (github ↔ gh CLI ↔ Connected). */}
-          <div className="dsh_atGh_connCard">
-            <span className="dsh_atGh_connMark"><GitHubMarkIcon /></span>
-            <span className="dsh_atGh_connBody">
-              <span className="dsh_atGh_connTitle">{t('settings.authStatus.title')}</span>
-              <span className="dsh_atGh_connVia">
-                {t('settings.authStatus.via')}
-                <code className="dsh_atGh_connCli">{t('settings.authStatus.cli')}</code>
-                {t('settings.authStatus.period')}
-              </span>
+    <section className="dsh_atGh_page" aria-label={t('settings.title')}>
+      <h2 className="dsh_atGh_title">{t('settings.title')}</h2>
+      <p className="dsh_atGh_description">{t('settings.description')}</p>
+      <div className="dsh_atGh_body">
+        {/* The GitHub-branded connection card (github ↔ gh CLI ↔ Connected). */}
+        <div className="dsh_atGh_connCard">
+          <span className="dsh_atGh_connMark"><GitHubMarkIcon /></span>
+          <span className="dsh_atGh_connBody">
+            <span className="dsh_atGh_connTitle">{t('settings.authStatus.title')}</span>
+            <span className="dsh_atGh_connVia">
+              {t('settings.authStatus.via')}
+              <code className="dsh_atGh_connCli">{t('settings.authStatus.cli')}</code>
+              {t('settings.authStatus.period')}
             </span>
-            {auth.phase === 'loading'
-              ? <span className="dsh_atGh_connLoading">{t('settings.authStatus.loading')}</span>
-              : (
-                <span className={statusPillClass}>
-                  {connected ? t('settings.authStatus.connected') : t('settings.authStatus.notConnected')}
-                </span>
-              )}
-          </div>
-          {auth.phase === 'error' && <span className="dsh_atGh_connError">{t('settings.authStatus.error', { message: auth.message })}</span>}
-          <div className="dsh_atGh_field">
-            <span>{t('settings.insertFormat')}</span>
-            <select
-              className="dsh_atGh_select"
-              value={settings.insertFormat}
-              disabled={saving}
-              onChange={event => { void setField({ field: 'insertFormat', value: event.target.value as 'url' | 'ref' }) }}
-            >
-              <option value="ref">{t('settings.insertFormat.ref')}</option>
-              <option value="url">{t('settings.insertFormat.url')}</option>
-            </select>
-            <span>{t('settings.insertFormatDesc')}</span>
-          </div>
+          </span>
+          {auth.phase === 'loading'
+            ? <span className="dsh_atGh_connLoading">{t('settings.authStatus.loading')}</span>
+            : (
+              <span className={statusPillClass}>
+                {connected ? t('settings.authStatus.connected') : t('settings.authStatus.notConnected')}
+              </span>
+            )}
+        </div>
+        {auth.phase === 'error' && <span className="dsh_atGh_connError">{t('settings.authStatus.error', { message: auth.message })}</span>}
+        <div className="dsh_atGh_field">
+          <span>{t('settings.insertFormat')}</span>
+          <select
+            className="dsh_atGh_select"
+            value={settings.insertFormat}
+            disabled={saving}
+            onChange={event => { void setField({ field: 'insertFormat', value: event.target.value as 'url' | 'ref' }) }}
+          >
+            <option value="ref">{t('settings.insertFormat.ref')}</option>
+            <option value="url">{t('settings.insertFormat.url')}</option>
+          </select>
+          <span>{t('settings.insertFormatDesc')}</span>
+        </div>
       </div>
     </section>
   )

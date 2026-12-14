@@ -56,7 +56,7 @@ Agent 开始执行前，Host 会扫描草稿中的 GitHub 引用——URL、`@ow
 
 ## 设置
 
-插件卡片（标题「GitHub 引用」，英文界面为 "GitHub Picker"）位于官方插件配置页。它显示 gh 连接状态（`gh auth status` 报告的已登录帐号）与**插入格式**（`@owner/repo#编号` 或 `GitHub URL`）。这是唯一的设置项：没有「启用」开关——选择器始终可用——也没有结果上限。
+插件设置页（标题「GitHub 引用」，英文界面为 "GitHub Picker"）位于设置侧边栏，侧边栏图标为 GitHub 标记；插件页面中该插件的详情行也显示同一页。它显示 gh 连接状态（`gh auth status` 报告的已登录帐号）与**插入格式**（`@owner/repo#编号` 或 `GitHub URL`）。这是唯一的设置项：没有「启用」开关——选择器始终可用——也没有结果上限。
 
 ## 配置
 

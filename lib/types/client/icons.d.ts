@@ -27,7 +27,9 @@ export declare const GH_COLORS: {
 /** The icon for one entry: octicon + state color like GitHub's list rows. */
 export declare function ghIcon(entry: Pick<GitHubEntry, 'kind' | 'state' | 'merged' | 'draft'>): ReactElement;
 /** The GitHub Octocat mark, colored to adapt to the current theme. */
-export declare function GitHubMarkIcon(): ReactElement;
+export declare function GitHubMarkIcon({ size }?: {
+    size?: number;
+}): ReactElement;
 /** The failure-hint icon: a small gray alert triangle. */
 export declare function AlertIcon(): ReactElement;
 /** The row's hover link glyph: a small, muted external-link octicon. */

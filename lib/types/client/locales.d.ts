@@ -1,7 +1,7 @@
 /**
  * `github-picker` locale namespace: the composer picker button and popup copy
  * (search, loading, empty, the localized failure hint rows) plus the
- * settings section copy (title, insert format, the gh account-connection
+ * settings page copy (title, intro, insert format, the gh account-connection
  * card). Chinese is the product copy; English mirrors it. There is no enable
  * switch — the picker is always on.
  */
@@ -28,9 +28,6 @@ export declare const zh: {
     'picker.error.unknown': string;
     'settings.title': string;
     'settings.description': string;
-    'settings.expand': string;
-    'settings.collapse': string;
-    'settings.subtitle': string;
     'settings.insertFormat': string;
     'settings.insertFormat.url': string;
     'settings.insertFormat.ref': string;
@@ -71,9 +68,6 @@ export declare const en: {
     'picker.error.unknown': string;
     'settings.title': string;
     'settings.description': string;
-    'settings.expand': string;
-    'settings.collapse': string;
-    'settings.subtitle': string;
     'settings.insertFormat': string;
     'settings.insertFormat.url': string;
     'settings.insertFormat.ref': string;

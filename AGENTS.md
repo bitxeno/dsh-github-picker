@@ -17,8 +17,10 @@ src/mention.ts      Host pre-step scanner: URLs, @owner/repo#number, and bare #n
                     → <github-reference> markers (source `github-picker-mention`)
 src/contract.ts     one shared descriptor set + zod codecs + entry/config types
 src/typert.ts       strict host Typert manifest, registered via ctx.typert.register
-src/settings.ts     the `github-picker` settings namespace (insert format;
-                    no enable switch — the picker is always on)
+src/settings.ts     settings identity + presentation: the loader entry id is
+                    the config namespace, and `configureGhPickerSettings`
+                    suppresses the auto-generated page (the client ships the
+                    `settings.section` page). No enable switch.
 src/gh-auth.ts      reads `gh auth status --json hosts` → the account-connection status (no token material)
 src/repo.ts         git remote URL parsing (https/ssh/git@ forms) + per-workspace TTL cache
 src/providers/      SearchProvider seam: gh.ts only (gh api search/issues, NDJSON). No device flow,
@@ -26,8 +28,8 @@ src/providers/      SearchProvider seam: gh.ts only (gh api search/issues, NDJSO
 src/invariant.ts    (removed) dsh 0.2.1 dropped the runtime-invariant service
 src/client/         browser half, served as the single file /plugins/dsh-github-picker/client.js
   index.ts          apply: $mount the Remote contribution, per-session cache, the composer
-                    slot registration (hooks/settings via the bound settings scope), locale,
-                    styles, and the settings.plugin.item card registration (keyed)
+                    slot registration (hooks/settings via the shared entry form), locale,
+                    styles, and the `settings.section` page registration (id 'github-picker')
   picker.tsx        the composer control for `conversation.input.right` (list slot, id
                     'gh-picker', order 100): a GitHub-mark button whose popup is a
                     plain sibling (absolute, no portal). Opens a
@@ -50,12 +52,12 @@ src/client/         browser half, served as the single file /plugins/dsh-github-
                     inside when the anchor is covered, and falls back to a bottom sheet when
                     neither side has room. Also the coarse-pointer media probe and the
                     touch top inset that keeps clear of the floating mobile menu button.
-  SettingsSection.tsx  the settings.plugin.item card (keyed 'github-picker'): the gh
-                    connection card (via gh CLI) + the insert-format select, reading and
-                    writing the namespace through the bound settings scope. The card
-                    mirrors the official PluginCard — a disclosure header (title +
-                    description + chevron, collapsed by default) over the controls. No
-                    enable switch, no result limit — the popup scrolls through every page.
+  SettingsSection.tsx  the settings.section page (id 'github-picker'): a page heading
+                    and one-line intro over the gh connection card (via gh CLI) + the
+                    insert-format select, reading and writing the entry's Config field
+                    through the shared config forms. No enable switch, no result limit —
+                    the popup scrolls through every page. Also ships GhPickerNavIcon, the
+                    settings-sidebar glyph (the GitHub mark at the shell's requested size).
   styles.ts         settings-section stylesheet (`--dsw-alias-*` tokens, `dsh_atGh` prefix);
                     the picker popup styles are inline in picker.tsx
   remote.ts         the shared-descriptors client contribution for ctx.remote.$mount
@@ -64,12 +66,11 @@ src/client/         browser half, served as the single file /plugins/dsh-github-
   cache.ts          per-session result cache (TTL, shared in-flight, superseded-signal yield)
   icons.tsx         GitHub octicon set: issue open/closed, PR open/draft/closed/merged,
                     alert (hint row), the GitHub mark (connection card + the composer
-                    button), the external-link glyph (row hover link), and the 14px
-                    disclosure chevron of the official plugin cards
+                    button + the settings sidebar), and the external-link glyph (row
+                    hover link)
   locales.ts        zh (product copy) / en dictionaries, NS = 'github-picker'. Picker error copy
-                    (`picker.error.*`) + settings copy (title 'GitHub 引用', the card
-                    description, expand/collapse, insert format,
-                    auth status) — no enable-switch keys.
+                    (`picker.error.*`) + settings copy (title 'GitHub 引用', intro,
+                    insert format, auth status) — no enable-switch keys.
 tests/              node-env specs (13 files); jsdom pragma where a browser API is needed
 ```
 
@@ -91,27 +92,33 @@ tests/              node-env specs (13 files); jsdom pragma where a browser API 
 - The descriptor set lives in `src/contract.ts` and is shared verbatim by the
   host manifest and the client contribution; the agent lookup codec's
   `typeSymbol` must stay `@deepseek-ai/dsh-session/types#SessionId`.
-- The plugin registers the `github-picker` namespace through `ctx.settings.register`
-  — **no enable switch exists, the picker is always on** and the namespace
-  holds only `insertFormat`. Browser reads and writes MUST go through the
-  official settings scope (`ctx.settingsScope.bind({ namespace: 'github-picker' })`
-  in `src/client/index.ts`): the page card reads via `useSettings` (the slots
-  hooks seat over a snapshot adapter) and writes via `scope.set(field, value)`,
-  which owns revision fencing and recovery. No wire method serves the setting —
-  the Host methods were removed when the card moved onto the scope.
+- The insert format is the entry's volatile `insertFormat` Config field under
+  the loader entry id (`dsh-github-picker`), served by the Host to
+  `ctx.configForms` — **no enable switch exists, the picker is always on**.
+  Browser reads and writes MUST go through the shared config form
+  (`ctx.configForms.get('dsh-github-picker')` in `src/client/index.ts`): the
+  page reads via the bound `useSettings` hook (the slots hooks seat over a
+  snapshot adapter) and writes via `form.set(field, value)`, which owns
+  revision fencing and recovery. No wire method serves the setting.
 - The client composes only through the standing seams (`ctx.remote.$mount`,
   `ctx.slots.register`, `ctx.locale.register`). The mounted Remote namespace
   is resolved through
   `ctx.reflect.get('remote.githubPicker')` — NOT the dotted
   `ctx.remote.githubPicker` read, which walks the fiber chain and stops at the
   Loader's runtime-less forks.
-- **The settings card is a keyed `settings.plugin.item` registration**
-  (`ctx.slots.inject('settings.plugin.item', ...)` with `key: 'github-picker'`
-  in `src/client/index.ts`; `src/client/remote.ts` imports the slot's type
-  declaration from `dsh-client-ui-settings-plugins`). The official
-  configurable-plugins tab pairs it with the namespace the Host serves, so the
-  card dispatches without a settings wire method. The `settings.section`
-  slot and the socket-style section id/order options are gone.
+- **The settings page is a `settings.section` registration**
+  (`ctx.slots.inject('settings.section', () => ctx.slots.register({ name:
+  'settings.section', id: 'github-picker', order: 30, ... }))` in
+  `src/client/index.ts`, wrapped in `ctx.configForms.whileServed([entryId])`
+  so a deployment that never serves the entry shows no trace of it). The
+  settings shell lists it in its sidebar; because the registering module is
+  the bundle package, the Plugins page also shows the same page on the
+  plugin's bundle row. The slot's type declaration comes from
+  `dsh-client-ui-settings/client`. A companion `settings.section.icon`
+  registration (`id: 'github-picker'`, component `GhPickerNavIcon`) makes the
+  sidebar row show the GitHub mark at the size the shell passes (16px) instead
+  of its default glyph; it is gated by the same `whileServed` condition. Keep
+  both registrations keyed while the entry is served.
 - **The picker is a plain component in the `conversation.input.right` list
   slot** (the seat just before the send button), mounted with
   `ctx.slots.inject('conversation.input.right', () => ctx.slots.register(...))`

@@ -4,8 +4,8 @@
  * strict Typert manifest. The insert format lives in the plugin Config as a
  * volatile field (DSH >= 0.1.7 serves it automatically to
  * `ctx.configForms`; there is no `ctx.settings.register` anymore and no
- * enable switch — the picker is always on). The settings page card binds that
- * entry through the shared config forms; this half only serves it. All data
+ * enable switch — the picker is always on). The client settings page binds
+ * that entry through the shared config forms; this half only serves it. All data
  * flows through the gh CLI — there is no device flow and nothing is stored.
  * The plugin never reads issue bodies; the Host marks validated `#number`
  * references at each agent's pre-step boundary. The client half ships in the
@@ -58,9 +58,9 @@ export const Config = z.object({
  */
 export function apply(ctx: Context, config?: Config): void {
   const resolved: ResolvedConfig = resolveConfig(config)
-  // The browser ships its own `plugins.item` card for this entry, so the
-  // auto-generated page stays off. The insert format needs no host read or
-  // write seam — it rides the volatile Config field above.
+  // The browser ships its own `settings.section` page for this entry, so the
+  // auto-generated settings page stays off. The insert format needs no host
+  // read or write seam — it rides the volatile Config field above.
   ctx.effect(() => configureGhPickerSettings(ctx), 'dsh-github-picker: settings presentation')
   const gh = new GhProvider({ perPage: PICKER_PAGE_SIZE, timeoutMs: resolved.searchTimeoutMs })
   const runtime = new GhPickerRuntime(

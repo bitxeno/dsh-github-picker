@@ -109,8 +109,8 @@ const GITHUB_MARK = [
 ]
 
 /** The GitHub Octocat mark, colored to adapt to the current theme. */
-export function GitHubMarkIcon(): ReactElement {
-  return <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d={GITHUB_MARK[0] as string} /></svg>
+export function GitHubMarkIcon({ size = 18 }: { size?: number } = {}): ReactElement {
+  return <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d={GITHUB_MARK[0] as string} /></svg>
 }
 
 /** The failure-hint icon: a small gray alert triangle. */

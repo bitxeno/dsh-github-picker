@@ -1,7 +1,7 @@
 /**
  * `github-picker` locale namespace: the composer picker button and popup copy
  * (search, loading, empty, the localized failure hint rows) plus the
- * settings section copy (title, insert format, the gh account-connection
+ * settings page copy (title, intro, insert format, the gh account-connection
  * card). Chinese is the product copy; English mirrors it. There is no enable
  * switch — the picker is always on.
  */
@@ -29,9 +29,6 @@ export const zh = {
   'picker.error.unknown': '搜索失败，请重试。',
   'settings.title': 'GitHub 引用',
   'settings.description': '检索工作区仓库的 Issue 与 PR，以引用格式插入草稿。',
-  'settings.expand': '展开设置',
-  'settings.collapse': '收起设置',
-  'settings.subtitle': '点击输入框右下角的 GitHub 图标，搜索并引用当前工作区仓库的 Issue 与 Pull Request；仓库自动读取 git remote，数据来自 gh CLI，插件只传递编号，不拉取正文。',
   'settings.insertFormat': '插入格式',
   'settings.insertFormat.url': 'GitHub URL',
   'settings.insertFormat.ref': '@owner/repo#编号（默认）',
@@ -74,9 +71,6 @@ export const en = {
   'picker.error.unknown': 'Search failed; try again.',
   'settings.title': 'GitHub Picker',
   'settings.description': 'Search the workspace repository for issues and PRs to cite in the draft.',
-  'settings.expand': 'Expand settings',
-  'settings.collapse': 'Collapse settings',
-  'settings.subtitle': 'Click the GitHub icon at the bottom-right of the input box to search and reference issues and pull requests of the current workspace repository; the repository is read from the git remote, data comes from the gh CLI, and the plugin passes the number only, never the body.',
   'settings.insertFormat': 'Insert format',
   'settings.insertFormat.url': 'GitHub URL',
   'settings.insertFormat.ref': '@owner/repo#number (default)',

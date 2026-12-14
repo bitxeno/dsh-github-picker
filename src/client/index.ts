@@ -1,15 +1,16 @@
 /**
  * dsh-github-picker client plugin: the browser half of the GitHub picker.
  * Mounts the githubPicker Remote namespace (search + gh auth status), the
- * plugin-configuration card (`plugins.item`, while the Host serves this
- * entry), and the composer control — a GitHub-mark button in the input box's
- * right tool row (`conversation.input.right` list slot, the seat next to the
- * send button). Clicking it opens a searchable popup of the workspace
- * repository's issues and pull requests; picking inserts the configured
- * reference text through the framework input machine. The insert format lives
- * in the entry's volatile Config field and is read and written through the
- * shared config forms (there is no enable switch — the picker is always on);
- * the Host owns all data access.
+ * plugin-configuration page (`settings.section`, while the Host serves this
+ * entry; the settings shell lists it in the sidebar and the Plugins page shows
+ * it on the bundle row), and the composer control — a GitHub-mark button in
+ * the input box's right tool row (`conversation.input.right` list slot, the
+ * seat next to the send button). Clicking it opens a searchable popup of the
+ * workspace repository's issues and pull requests; picking inserts the
+ * configured reference text through the framework input machine. The insert
+ * format lives in the entry's volatile Config field and is read and written
+ * through the shared config forms (there is no enable switch — the picker is
+ * always on); the Host owns all data access.
  */
 // Type-only: the ctx.remote merge and the forwarded Host-event face.
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
@@ -24,16 +25,14 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: the conversation.input.right SlotMap declaration.
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-// Type-only: the ctx.configForms service (shared Host configuration forms).
+// Type-only: the ctx.configForms service (shared Host configuration forms)
+// and the `settings.section` SlotMap declaration (the settings sidebar entry).
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
-// Type-only: brings the `plugins.item` SlotMap declaration (the Plugins page
-// lists one official entry per registration).
-import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { GH_PICKER_REMOTE } from './remote.ts'
 import { HashCache } from './cache.ts'
 import { classifySearchError, type SearchErrorKind } from './search.ts'
 import { GhPickerButton, type PickerInjected } from './picker.tsx'
-import { GhPickerSection, type SettingsSectionInjected } from './SettingsSection.tsx'
+import { GhPickerNavIcon, GhPickerSection, type SettingsSectionInjected } from './SettingsSection.tsx'
 import { NS, zh, en } from './locales.ts'
 import { adoptStyles } from './styles.ts'
 import type { GhAuthStatus, GhPickerSettings, GhPickerSettingsUpdate, GitHubSearchResult } from '../contract.ts'
@@ -99,7 +98,7 @@ export function apply(ctx: Context): void {
     return result.value
   })
 
-  // The shared settings snapshot (one source of truth for the settings card
+  // The shared settings snapshot (one source of truth for the settings page
   // and the composer control; both bind it through the slots hooks seat).
   // The form starts 'loading' (value undefined) until the first accepted
   // Host section, so the adapter falls back to the schema default.
@@ -131,14 +130,16 @@ export function apply(ctx: Context): void {
     return dispose
   }, 'dsh-github-picker: composer input slot')
 
-  // The Plugins-page card (insert format + the gh account-connection card).
+  // The settings page (insert format + the gh account-connection card). It
+  // appears in the settings sidebar and, because the registering module is the
+  // bundle package, on the plugin's bundle row in the Plugins page too.
   // Registered while the Host serves this entry, so a deployment without the
-  // plugin shows no trace of it. The card's `update` writes the insert format
-  // through the shared entry form; `view: 'summary'` is the list one-liner.
-  ctx.effect(() => ctx.configForms.whileServed([GH_PICKER_ENTRY_ID], () => ctx.slots.inject('plugins.item', () => ctx.slots.register({
-    name: 'plugins.item',
+  // plugin shows no trace of it. The page's `update` writes the insert format
+  // through the shared entry form.
+  ctx.effect(() => ctx.configForms.whileServed([GH_PICKER_ENTRY_ID], () => ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section',
     id: 'github-picker',
-    order: 50,
+    order: 30,
     label: () => t('settings.title'),
     locale: NS,
     inject: (): SettingsSectionInjected => ({
@@ -151,7 +152,14 @@ export function apply(ctx: Context): void {
         return result.value
       },
     }),
-  }, GhPickerSection))), 'dsh-github-picker: plugins item')
+  }, GhPickerSection))), 'dsh-github-picker: settings section')
+
+  // The settings-sidebar glyph for that page: the GitHub mark addressed by the
+  // section id. Registered only while the entry is served, like the page.
+  ctx.effect(() => ctx.configForms.whileServed([GH_PICKER_ENTRY_ID], () => ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+    name: 'settings.section.icon',
+    id: 'github-picker',
+  }, GhPickerNavIcon))), 'dsh-github-picker: settings section icon')
 
   // Reconnect may have rebuilt the host: the cache dies with it.
   ctx.on('connection/reset', () => {

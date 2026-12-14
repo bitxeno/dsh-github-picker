@@ -4,8 +4,8 @@
  * strict Typert manifest. The insert format lives in the plugin Config as a
  * volatile field (DSH >= 0.1.7 serves it automatically to
  * `ctx.configForms`; there is no `ctx.settings.register` anymore and no
- * enable switch — the picker is always on). The settings page card binds that
- * entry through the shared config forms; this half only serves it. All data
+ * enable switch — the picker is always on). The client settings page binds
+ * that entry through the shared config forms; this half only serves it. All data
  * flows through the gh CLI — there is no device flow and nothing is stored.
  * The plugin never reads issue bodies; the Host marks validated `#number`
  * references at each agent's pre-step boundary. The client half ships in the

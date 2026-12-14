@@ -30,7 +30,7 @@ export const GhPickerSettingsSchema: z<GhPickerSettings> = z.object({
 
 /**
  * Suppress the auto-generated settings page: the browser ships its own
- * `plugins.item` card for this entry.
+ * `settings.section` page for this entry.
  * @param ctx - the plugin context carrying the settings provider.
  * @returns the disposer ending the presentation policy.
  */
