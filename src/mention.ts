@@ -8,6 +8,7 @@
  */
 import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-llm/types'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import type { GitHubRepoRef } from './contract.ts'
 
@@ -17,7 +18,7 @@ export interface HashMention {
 }
 
 /** The source tag the injected reference carries (transcript consumers use it). */
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'github-picker-mention': { kind: 'github-picker-mention'; number: number }
   }

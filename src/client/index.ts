@@ -76,7 +76,7 @@ export function apply(ctx: Context): void {
 
   ctx.effect(async () => {
     const dispose = await ctx.remote.$mount(GH_PICKER_REMOTE)
-    remote = (ctx.reflect as unknown as { get(name: string): unknown }).get('remote.githubPicker') as GhPickerFace | undefined
+    remote = (ctx.reflect as unknown as { get(name: string): unknown }).get('remote:githubPicker') as GhPickerFace | undefined
     if (remote === undefined) {
       throw new Error('dsh-github-picker: the githubPicker Remote namespace did not mount')
     }

@@ -14,7 +14,7 @@ export interface HashMention {
     readonly number: number;
 }
 /** The source tag the injected reference carries (transcript consumers use it). */
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
     interface MessageSourceMap {
         'github-picker-mention': {
             kind: 'github-picker-mention';

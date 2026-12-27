@@ -23,8 +23,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
   // dotted `ctx.remote.githubPicker` read — that path walks the cordis fiber
   // chain and stops at the Loader's runtime-less internal forks between a
   // plugin entry and the root fiber. The plugin resolves the namespace
-  // service through `ctx.reflect.get('remote.githubPicker')` instead (see
-  // client/index.ts).
+  // service through `ctx.reflect.get('remote:githubPicker')` instead (see
+  // client/index.ts). Since dsh 0.4 associated service keys use `:`.
   /** The `githubPicker` namespace face mounted under `ctx.remote.githubPicker`. */
   interface TypertRemoteNamespace$6769746875625069636b6572 {
     search: (query: string, page: number, agentId: SessionId, signal?: AbortSignal) => Promise<RemoteResult<GitHubSearchResult>>
